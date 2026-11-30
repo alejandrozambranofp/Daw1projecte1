@@ -1,5 +1,4 @@
 <?php
-// Importamos los DAOs para consultar el precio real del producto, los ingredientes y guardar el pedido en BBDD
 require_once "models/ProductoDAO.php";
 require_once "models/IngredienteDAO.php";
 require_once "models/PedidoDAO.php";
@@ -7,66 +6,158 @@ require_once "models/PedidoDAO.php";
 class carritoController
 {
     /**
+     * Motor centralizado de cálculo del carrito:
+     * - Calcula el subtotal bruto
+     * - Aplica oferta 2ª unidad al 50% en productos repetidos
+     * - Aplica cupón promocional si hay uno activo en sesión (HYRULE10 / TRIFORCE5)
+     * - Calcula gastos de envío (gratis a partir de 20,00 €)
+     */
+    private function calcularResumenCarrito($carrito)
+    {
+        $subtotal = 0.0;
+        $agrupadoPorProducto = [];
+
+        foreach ($carrito as $item) {
+            $lineaTotal = (float) $item['precio_unitario'] * (int) $item['cantidad'];
+            $subtotal += $lineaTotal;
+
+            $prodId = (int) $item['id_producto'];
+            if (!isset($agrupadoPorProducto[$prodId])) {
+                $agrupadoPorProducto[$prodId] = [
+                    'nombre'   => $item['nombre'],
+                    'unidades' => 0,
+                    'precios'  => []
+                ];
+            }
+
+            for ($i = 0; $i < (int) $item['cantidad']; $i++) {
+                $agrupadoPorProducto[$prodId]['unidades']++;
+                $agrupadoPorProducto[$prodId]['precios'][] = (float) $item['precio_unitario'];
+            }
+        }
+
+        // 1. Oferta: 2ª unidad al 50% en cada pareja de platos iguales
+        $descuento2x50 = 0.0;
+        $promosAplicadas = [];
+
+        foreach ($agrupadoPorProducto as $datosProd) {
+            if ($datosProd['unidades'] >= 2) {
+                // Ordenamos de menor a mayor precio para descontar la unidad más barata de cada pareja
+                sort($datosProd['precios']);
+                $parejas = intdiv($datosProd['unidades'], 2);
+
+                $ahorroProducto = 0.0;
+                for ($p = 0; $p < $parejas; $p++) {
+                    $ahorroProducto += $datosProd['precios'][$p] * 0.50;
+                }
+
+                $descuento2x50 += $ahorroProducto;
+                $promosAplicadas[] = "2ª ud. al 50% en " . $datosProd['nombre'] . " (-" . number_format($ahorroProducto, 2, ',', '.') . " €)";
+            }
+        }
+
+        $baseTrasPromo = max(0.0, $subtotal - $descuento2x50);
+
+        // 2. Cupón promocional en sesión
+        $cuponCodigo = $_SESSION['cupon'] ?? '';
+        $descuentoCupon = 0.0;
+
+        if ($cuponCodigo === 'HYRULE10') {
+            $descuentoCupon = round($baseTrasPromo * 0.10, 2);
+            $promosAplicadas[] = "Cupón HYRULE10 (-10%): -" . number_format($descuentoCupon, 2, ',', '.') . " €";
+        } elseif ($cuponCodigo === 'TRIFORCE5' && $baseTrasPromo >= 12.0) {
+            $descuentoCupon = 5.00;
+            $promosAplicadas[] = "Cupón TRIFORCE5 (-5,00 €)";
+        }
+
+        $baseConDescuentos = max(0.0, $baseTrasPromo - $descuentoCupon);
+
+        // 3. Envío gratuito a partir de 20,00 € (si hay productos)
+        $gastosEnvio = 0.0;
+        if ($baseConDescuentos > 0 && $baseConDescuentos < 20.0) {
+            $gastosEnvio = 2.50;
+        }
+
+        $totalFinal = round($baseConDescuentos + $gastosEnvio, 2);
+
+        return [
+            'subtotal'        => round($subtotal, 2),
+            'descuento_2x50'  => round($descuento2x50, 2),
+            'descuento_cupon' => round($descuentoCupon, 2),
+            'cupon_codigo'    => $cuponCodigo,
+            'promos'          => $promosAplicadas,
+            'envio'           => $gastosEnvio,
+            'total'           => $totalFinal
+        ];
+    }
+
+    /**
      * Muestra la vista del carrito (?controller=carrito&action=index)
      */
     public function index()
     {
-        // Si todavía no existe el array del carrito en la sesión, lo inicializamos vacío
         if (!isset($_SESSION['carrito'])) {
             $_SESSION['carrito'] = [];
         }
 
-        // Cargamos la vista del carrito dentro de nuestra plantilla maestra main.php
+        $resumen = $this->calcularResumenCarrito($_SESSION['carrito']);
+
         $view = "views/carrito/index.php";
         include_once "views/main.php";
     }
 
     /**
+     * Valida y aplica un código de cupón promocional en la sesión
+     */
+    public function aplicarCupon()
+    {
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            $codigo = strtoupper(trim($_POST['cupon'] ?? ''));
+            $cuponesValidos = ['HYRULE10', 'TRIFORCE5'];
+
+            if (in_array($codigo, $cuponesValidos, true)) {
+                $_SESSION['cupon'] = $codigo;
+                header("Location: index.php?controller=carrito&action=index&cupon_ok=1");
+                exit();
+            } else {
+                unset($_SESSION['cupon']);
+                header("Location: index.php?controller=carrito&action=index&cupon_err=1");
+                exit();
+            }
+        }
+
+        header("Location: index.php?controller=carrito&action=index");
+        exit();
+    }
+
+    /**
      * Recibe por POST el formulario de show.php (?controller=carrito&action=add)
-     * Calcula el precio real en el servidor y añade el plato personalizado a $_SESSION['carrito']
      */
     public function add()
     {
-        // Solo aceptamos peticiones que vengan del formulario por POST con un id_producto válido
         if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['id_producto'])) {
             $idProducto = (int) $_POST['id_producto'];
-            // Recogemos el array de ingredientes [id_ingrediente => cantidad] enviado desde show.php
             $ingredientesEnviados = $_POST['ingredientes'] ?? [];
 
-            // 1. Buscamos el producto real en la base de datos (NUNCA confiamos en precios enviados desde HTML)
             $producto = ProductoDAO::getById($idProducto);
 
             if ($producto) {
-                // Empezamos el cálculo del precio con el precio base oficial del plato
                 $precioTotalPlato = (float) $producto->getPrecio();
-
-                // Obtenemos qué ingredientes venían incluidos de serie en este plato (para no cobrarlos si cantidad == 1)
                 $ingredientesBase = IngredienteDAO::getIdsPorProducto($idProducto);
-
-                // Obtenemos todos los ingredientes activos para conocer sus nombres y precios extra oficiales
                 $todosLosIngredientes = IngredienteDAO::getAllActivos();
-
-                // Array donde guardaremos el resumen legible de ingredientes para mostrar en el carrito
                 $detalleIngredientes = [];
 
-                // 2. Recorremos todos los ingredientes de la posada para ver qué cantidad eligió el usuario
                 foreach ($todosLosIngredientes as $ing) {
                     $idIng = (int) $ing->getId();
-                    // Si el usuario envió una cantidad para este ingrediente la leemos; si no, es 0
                     $cantidadElegida = isset($ingredientesEnviados[$idIng]) ? (int) $ingredientesEnviados[$idIng] : 0;
 
-                    // Evitamos valores negativos o superiores al máximo permitido (5) manipulados desde el navegador
                     if ($cantidadElegida < 0) $cantidadElegida = 0;
                     if ($cantidadElegida > 5) $cantidadElegida = 5;
 
-                    // Comprobamos si este ingrediente venía incluido por defecto (1 unidad gratis) o es extra (0 gratis)
                     $cantidadGratis = in_array($idIng, $ingredientesBase) ? 1 : 0;
-
-                    // Calculamos cuántas unidades hay que cobrar como extra
                     $unidadesCobrables = max(0, $cantidadElegida - $cantidadGratis);
                     $precioTotalPlato += $unidadesCobrables * (float) $ing->getPrecioExtra();
 
-                    // Guardamos el detalle si el plato lleva al menos 1 unidad de este ingrediente
                     if ($cantidadElegida > 0) {
                         $detalleIngredientes[] = [
                             "id"       => $idIng,
@@ -76,12 +167,10 @@ class carritoController
                     }
                 }
 
-                // 3. Inicializamos el carrito en sesión si es el primer producto que añade el cliente
                 if (!isset($_SESSION['carrito'])) {
                     $_SESSION['carrito'] = [];
                 }
 
-                // 4. Añadimos la nueva línea al carrito de la sesión
                 $_SESSION['carrito'][] = [
                     "id_producto"     => $idProducto,
                     "nombre"          => $producto->getNombre(),
@@ -93,20 +182,14 @@ class carritoController
             }
         }
 
-        // Redirigimos al usuario a la vista del carrito para que vea su plato añadido (Patrón PRG: Post-Redirect-Get)
         header("Location: index.php?controller=carrito&action=index");
         exit();
     }
 
-    /**
-     * Elimina una línea concreta del carrito según su índice (?controller=carrito&action=remove&index=0)
-     */
     public function remove()
     {
         if (isset($_GET['index']) && isset($_SESSION['carrito'][$_GET['index']])) {
-            // unset() elimina esa posición del array de la sesión
             unset($_SESSION['carrito'][$_GET['index']]);
-            // array_values() reordena los índices (0, 1, 2...) para no dejar huecos vacíos en el array
             $_SESSION['carrito'] = array_values($_SESSION['carrito']);
         }
 
@@ -114,62 +197,49 @@ class carritoController
         exit();
     }
 
-    /**
-     * Vacía por completo el carrito (?controller=carrito&action=deleteAll)
-     */
     public function deleteAll()
     {
-        unset($_SESSION['carrito']);
+        unset($_SESSION['carrito'], $_SESSION['cupon']);
         header("Location: index.php?controller=carrito&action=index");
         exit();
     }
 
     /**
-     * Finaliza la compra (?controller=carrito&action=confirmar)
-     * Obliga a estar logueado, guarda el pedido real en MySQL y muestra el recibo
+     * Finaliza la compra aplicando las ofertas calculadas
      */
     public function confirmar()
     {
-        // 1. Si el carrito está vacío, volvemos al carrito para evitar entrar a la pantalla de éxito sin comprar
         if (empty($_SESSION['carrito'])) {
             header("Location: index.php?controller=carrito&action=index");
             exit();
         }
 
-        // 2. Comprobamos si el usuario ha iniciado sesión; si no, lo mandamos al login para poder asociar el pedido
         if (!isset($_SESSION['usuario'])) {
             header("Location: index.php?controller=usuario&action=login");
             exit();
         }
 
-        // 3. Calculamos el total final del pedido
-        $totalPedido = 0;
-        foreach ($_SESSION['carrito'] as $item) {
-            $totalPedido += $item['precio_unitario'] * $item['cantidad'];
-        }
-
+        $resumen = $this->calcularResumenCarrito($_SESSION['carrito']);
         $usuarioId = (int) $_SESSION['usuario']['id'];
 
-        // 4. Guardamos el pedido real en MySQL (pedidos + pedido_detalle + pedido_detalle_ingrediente)
-        $pedidoId = PedidoDAO::crearPedido($usuarioId, $_SESSION['carrito'], $totalPedido);
+        $pedidoId = PedidoDAO::crearPedido($usuarioId, $_SESSION['carrito'], $resumen['total'], $resumen['subtotal']);
 
         if ($pedidoId) {
-            // Preparamos los datos del ticket con el ID real generado por MySQL
             $resumenPedido = [
-                "numero" => "HYR-" . str_pad($pedidoId, 4, "0", STR_PAD_LEFT),
-                "fecha"  => date("d/m/Y H:i"),
-                "items"  => $_SESSION['carrito'],
-                "total"  => $totalPedido
+                "numero"   => "HYR-" . str_pad($pedidoId, 4, "0", STR_PAD_LEFT),
+                "fecha"    => date("d/m/Y H:i"),
+                "items"    => $_SESSION['carrito'],
+                "subtotal" => $resumen['subtotal'],
+                "promos"   => $resumen['promos'],
+                "envio"    => $resumen['envio'],
+                "total"    => $resumen['total']
             ];
 
-            // Vaciamos el carrito porque la compra ya se ha guardado en BBDD
-            unset($_SESSION['carrito']);
+            unset($_SESSION['carrito'], $_SESSION['cupon']);
 
-            // Cargamos la vista de confirmación dentro de la plantilla maestra
             $view = "views/carrito/confirmado.php";
             include_once "views/main.php";
         } else {
-            // Si hubo un fallo en BBDD, volvemos al carrito con aviso de error
             header("Location: index.php?controller=carrito&action=index&error=1");
             exit();
         }

@@ -1,3 +1,23 @@
+<?php
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
+
+$usuarioLogueado = $_SESSION['usuario'] ?? null;
+$esAdmin = ($usuarioLogueado && ($usuarioLogueado['rol'] ?? '') === 'admin');
+
+// Ruta dinámica del icono de usuario según estado de sesión y rol
+if (!$usuarioLogueado) {
+    $hrefUsuario = "index.php?controller=usuario&action=login";
+    $tituloUsuario = "Iniciar sesión / Registrarse";
+} elseif ($esAdmin) {
+    $hrefUsuario = "index.php?controller=admin&action=index";
+    $tituloUsuario = "Panel de Administración (" . htmlspecialchars($usuarioLogueado['nombre']) . ")";
+} else {
+    $hrefUsuario = "index.php?controller=usuario&action=perfil";
+    $tituloUsuario = "Mi Cuenta (" . htmlspecialchars($usuarioLogueado['nombre']) . ")";
+}
+?>
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -36,7 +56,7 @@
             text-decoration: none;
         }
         .header-logo img {
-            height: 55px;
+            height: 155px;
             object-fit: contain;
         }
 
@@ -59,17 +79,24 @@
         .header-search-input::placeholder {
             color: #aaa;
         }
-        .header-search-icon {
+        .header-search-btn {
             position: absolute;
             right: 12px;
             top: 50%;
             transform: translateY(-50%);
+            background: none;
+            border: none;
+            padding: 0;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+        }
+        .header-search-icon {
             width: 18px;
             height: 18px;
             fill: none;
             stroke: #555;
             stroke-width: 2;
-            cursor: pointer;
         }
 
         /* Iconos de Usuario y Cofre/Carrito */
@@ -150,43 +177,71 @@
                 <img src="imagenes/logo-web.svg" alt="The Link's Recipe">
             </a>
 
-            <!-- Buscador -->
-            <div class="header-search-container">
-                <input type="text" class="header-search-input" placeholder="¡Busca alguna receta de Link! arroz, estofado, tarta...">
-                <svg class="header-search-icon" viewBox="0 0 24 24">
-                    <circle cx="11" cy="11" r="8"></circle>
-                    <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-                </svg>
-            </div>
+            <!-- Buscador conectado a la Carta por GET -->
+            <form class="header-search-container" method="GET" action="index.php">
+                <input type="hidden" name="controller" value="producto">
+                <input type="hidden" name="action" value="verCarta">
+                <input 
+                    type="text" 
+                    name="busqueda" 
+                    class="header-search-input" 
+                    value="<?= htmlspecialchars($_GET['busqueda'] ?? '') ?>"
+                    placeholder="¡Busca alguna receta de Link! arroz, estofado, tarta..."
+                >
+                <button type="submit" class="header-search-btn" title="Buscar receta">
+                    <svg class="header-search-icon" viewBox="0 0 24 24">
+                        <circle cx="11" cy="11" r="8"></circle>
+                        <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                    </svg>
+                </button>
+            </form>
 
             <!-- Acciones de Usuario / Carrito -->
             <div class="header-user-actions">
-                <!-- Icono Usuario -->
-                <a href="#" class="header-action-btn" title="Mi Cuenta">
+                <?php if ($esAdmin): ?>
+                    <a href="index.php?controller=usuario&action=perfil" class="header-action-btn" title="Mi Perfil de Cliente" style="font-size:12px; font-weight:700; color:#4a3810;">
+                        👤 Perfil
+                    </a>
+                <?php endif; ?>
+
+                <!-- Icono Usuario (Login / Perfil / Admin) -->
+                <a href="<?= $hrefUsuario ?>" class="header-action-btn" title="<?= $tituloUsuario ?>">
                     <svg viewBox="0 0 24 24">
                         <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
                         <circle cx="12" cy="7" r="4"></circle>
                     </svg>
+                    <?php if ($usuarioLogueado): ?>
+                        <span style="font-size:12px; font-weight:700; color:#4a3810; margin-left:4px;">
+                            <?= htmlspecialchars($usuarioLogueado['nombre']) ?>
+                        </span>
+                    <?php endif; ?>
                 </a>
+
                 <!-- Icono Cofre / Carrito -->
-                <a href="#" class="header-action-btn" title="Carrito">
+                <a href="index.php?controller=carrito&action=index" class="header-action-btn" title="Carrito">
                     <svg viewBox="0 0 24 24">
                         <rect x="3" y="11" width="18" height="10" rx="2"></rect>
                         <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
                         <line x1="12" y1="14" x2="12" y2="17"></line>
                     </svg>
                 </a>
+
+                <?php if ($usuarioLogueado): ?>
+                    <a href="index.php?controller=usuario&action=logout" class="header-action-btn" title="Cerrar sesión" style="font-size:12px; font-weight:700; color:#7a1c1c;">
+                        Salir
+                    </a>
+                <?php endif; ?>
             </div>
         </div>
 
-        <!-- Menú de Categorías -->
+        <!-- Menú de Categorías conectado -->
         <nav class="header-nav">
-            <a href="?controller=producto&action=index">Top recetas</a>
-            <a href="?controller=producto&action=index">Nuevo</a>
-            <a href="?controller=producto&action=index">Carnes</a>
-            <a href="?controller=producto&action=verCarta">Carta</a>
-            <a href="?controller=producto&action=index">Regiones</a>
-            <a href="?controller=producto&action=index">Ofertas</a>
+            <a href="index.php?controller=producto&action=index">Inicio</a>
+            <a href="index.php?controller=producto&action=verCarta">Carta Completa</a>
+            <a href="index.php?controller=producto&action=verCarta&categoria=1">Carnes</a>
+            <a href="index.php?controller=producto&action=verCarta&categoria=3">Arroces</a>
+            <a href="index.php?controller=producto&action=verCarta&categoria=5">Especiales</a>
+            <a href="index.php?controller=producto&action=verCarta&ofertas=1">Ofertas</a>
         </nav>
     </header>
 

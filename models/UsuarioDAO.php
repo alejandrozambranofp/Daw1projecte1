@@ -139,4 +139,32 @@ class UsuarioDAO
             return false;
         }
     }
+
+    /**
+     * Actualiza nombre y correo de un usuario verificando que el email no esté en uso por otro
+     */
+    public static function actualizarPerfil($id, $nombre, $email)
+    {
+        $con = DataBase::connect();
+
+        // Comprobamos si otro usuario ya tiene ese correo
+        $stmtCheck = $con->prepare("SELECT id FROM usuarios WHERE email = ? AND id != ?");
+        $stmtCheck->bind_param("si", $email, $id);
+        $stmtCheck->execute();
+        if ($stmtCheck->get_result()->num_rows > 0) {
+            $stmtCheck->close();
+            $con->close();
+            return false;
+        }
+        $stmtCheck->close();
+
+        // Actualizamos los datos
+        $stmt = $con->prepare("UPDATE usuarios SET nombre = ?, email = ? WHERE id = ?");
+        $stmt->bind_param("ssi", $nombre, $email, $id);
+        $ok = $stmt->execute();
+
+        $stmt->close();
+        $con->close();
+        return $ok;
+    }
 }

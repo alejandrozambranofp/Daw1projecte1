@@ -27,8 +27,16 @@ class productoController
         include_once 'views/main.php';
     }
 
-    public function verCarta(){
-        $productos = ProductoDAO::getAll();
+    public function verCarta()
+    {
+        $busqueda    = trim($_GET['busqueda'] ?? '');
+        $categoriaId = (int) ($_GET['categoria'] ?? 0);
+        $precioMax   = (float) ($_GET['precio_max'] ?? 0);
+        $orden       = $_GET['orden'] ?? '';
+
+        $productos  = productoDAO::filtrar($busqueda, $categoriaId, $precioMax, $orden);
+        $categorias = productoDAO::getCategorias();
+
         $view = "views/productos/carta.php";
         include_once 'views/main.php';
     }

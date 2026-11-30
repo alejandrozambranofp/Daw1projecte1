@@ -38,7 +38,7 @@
         gap: 25px;
     }
 
-    /* Sidebar de Filtros (Solo visual) */
+    /* Sidebar de Filtros */
     .sidebar-filtros {
         width: 240px;
         flex-shrink: 0;
@@ -63,6 +63,7 @@
         border-radius: 4px;
         font-size: 13px;
         background-color: #fff;
+        box-sizing: border-box;
     }
     .btn-ofertas-banner {
         background-color: #eab339;
@@ -94,6 +95,10 @@
         border-radius: 4px;
         cursor: pointer;
         font-size: 12px;
+        transition: background-color 0.2s;
+    }
+    .btn-aplicar-filtro:hover {
+        background-color: #d8a228;
     }
 
     /* Grid de Productos */
@@ -207,9 +212,9 @@
 
     .tarjeta-acciones {
         display: flex;
-        justify-content: flex-end; /* Alinea el botón a la derecha */
+        justify-content: flex-end;
         align-items: center;
-        margin-top: auto; /* Si la tarjeta usa flex column, empuja el botón al fondo */
+        margin-top: auto;
         padding-top: 0.5rem;
     }
 
@@ -243,58 +248,82 @@
     <!-- Cabecera Informativa -->
     <div class="cabecera-carta">
         <h1>Ver todos los productos de The Link's Recipe</h1>
-        <p>Explora todo el catálogo de recetas de Link recreadas en la vida real. ¡Disfruta de envío gratuito para pedidos de más de 20,000 €.</p>
+        <p>Explora todo el catálogo de recetas de Link recreadas en la vida real. ¡Disfruta de envío gratuito para pedidos de más de 20,00 €!</p>
     </div>
 
     <div class="layout-catalogo">
 
-        <!-- Sidebar de Filtros (Estático / Solo diseño) -->
+        <!-- Sidebar de Filtros Funcional en PHP (GET) -->
         <aside class="sidebar-filtros">
             <div class="conteo-resultados">
                 <?= count($productos) ?> Resultados
             </div>
             <h3>Filtrar y ordenar</h3>
 
-            <div class="campo-filtro">
-                <select disabled>
-                    <option>Mejores resultados</option>
-                </select>
-            </div>
+            <form method="GET" action="index.php">
+                <input type="hidden" name="controller" value="producto">
+                <input type="hidden" name="action" value="verCarta">
 
-            <div class="btn-ofertas-banner">
-                <input type="checkbox" disabled checked>
-                <span>Mostrar solo los productos que contengan: Ofertas</span>
-            </div>
+                <!-- Ordenar -->
+                <div class="campo-filtro">
+                    <select name="orden">
+                        <option value="">Orden por defecto</option>
+                        <option value="precio_asc" <?= (($_GET['orden'] ?? '') === 'precio_asc') ? 'selected' : '' ?>>Precio: menor a mayor</option>
+                        <option value="precio_desc" <?= (($_GET['orden'] ?? '') === 'precio_desc') ? 'selected' : '' ?>>Precio: mayor a menor</option>
+                        <option value="nombre_asc" <?= (($_GET['orden'] ?? '') === 'nombre_asc') ? 'selected' : '' ?>>Nombre: A - Z</option>
+                    </select>
+                </div>
 
-            <div class="opcion-checkbox">
-                <input type="checkbox" disabled>
-                <span>Ocultar los productos agotados</span>
-            </div>
+                <!-- Búsqueda por texto -->
+                <div class="campo-filtro">
+                    <input 
+                        type="text" 
+                        name="busqueda" 
+                        placeholder="Buscar receta o ingrediente..." 
+                        value="<?= htmlspecialchars($_GET['busqueda'] ?? '', ENT_QUOTES, 'UTF-8') ?>"
+                    >
+                </div>
 
-            <div class="campo-filtro">
-                <select disabled><option>Precio</option></select>
-            </div>
-            <div class="campo-filtro">
-                <select disabled><option>Región</option></select>
-            </div>
-            <div class="campo-filtro">
-                <select disabled><option>Tipo de receta</option></select>
-            </div>
-            <div class="campo-filtro">
-                <select disabled><option>Ingredientes</option></select>
-            </div>
-            <div class="campo-filtro">
-                <select disabled><option>Valoraciones</option></select>
-            </div>
+                <!-- Filtro por Categoría -->
+                <div class="campo-filtro">
+                    <select name="categoria">
+                        <option value="0">Todas las categorías</option>
+                        <?php foreach ($categorias as $cat): ?>
+                            <option value="<?= (int)$cat['id'] ?>" <?= ((int)($_GET['categoria'] ?? 0) === (int)$cat['id']) ? 'selected' : '' ?>>
+                                <?= htmlspecialchars($cat['nombre'], ENT_QUOTES, 'UTF-8') ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
 
-            <button class="btn-aplicar-filtro" type="button">APLICAR Y VER</button>
+                <!-- Filtro por Precio Máximo -->
+                <div class="campo-filtro">
+                    <select name="precio_max">
+                        <option value="0">Cualquier precio</option>
+                        <option value="9" <?= ((float)($_GET['precio_max'] ?? 0) == 9) ? 'selected' : '' ?>>Hasta 9,00 €</option>
+                        <option value="12" <?= ((float)($_GET['precio_max'] ?? 0) == 12) ? 'selected' : '' ?>>Hasta 12,00 €</option>
+                        <option value="15" <?= ((float)($_GET['precio_max'] ?? 0) == 15) ? 'selected' : '' ?>>Hasta 15,00 €</option>
+                    </select>
+                </div>
+
+                <button class="btn-aplicar-filtro" type="submit">APLICAR Y VER</button>
+
+                <?php if (!empty($_GET['busqueda']) || !empty($_GET['categoria']) || !empty($_GET['precio_max']) || !empty($_GET['orden'])): ?>
+                    <a href="index.php?controller=producto&action=verCarta" style="display: block; text-align: center; margin-top: 10px; font-size: 12px; color: #666; text-decoration: underline;">
+                        Limpiar filtros
+                    </a>
+                <?php endif; ?>
+            </form>
         </aside>
 
         <!-- Rejilla de Productos -->
         <main class="grid-productos">
 
             <?php if (empty($productos)): ?>
-                <p>No hay productos disponibles.</p>
+                <div style="grid-column: 1 / -1; background: #fff; padding: 30px; border-radius: 6px; text-align: center; color: #666;">
+                    <p style="margin-bottom: 12px;">No hay recetas que coincidan con esos filtros.</p>
+                    <a href="index.php?controller=producto&action=verCarta" class="btn-ver">Ver toda la carta</a>
+                </div>
             <?php else: ?>
 
                 <?php 
@@ -320,7 +349,7 @@
                         </div>
 
                         <div class="info-producto">
-                            <span class="categoria-tag">Receta</span>
+                            <span class="categoria-tag"><?= htmlspecialchars(get_class($producto), ENT_QUOTES, 'UTF-8') ?></span>
                             <h3 class="titulo-producto"><?= htmlspecialchars($producto->getNombre(), ENT_QUOTES, 'UTF-8') ?></h3>
                             
                             <div class="label-ingredientes">INGREDIENTES:</div>

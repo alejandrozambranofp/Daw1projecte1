@@ -7,8 +7,12 @@ class PedidoDAO
      * Guarda el pedido completo (cabecera, líneas de producto e ingredientes) usando una transacción.
      * Devuelve el ID del pedido creado si todo va bien, o false si ocurre algún error.
      */
-    public static function crearPedido($usuarioId, $itemsCarrito, $totalPedido)
+    public static function crearPedido($usuarioId, $itemsCarrito, $totalPedido, $subtotalPedido = null)
     {
+        if ($subtotalPedido === null) {
+            $subtotalPedido = $totalPedido;
+        }
+
         $con = DataBase::connect();
 
         // Iniciamos una transacción: o se guardan las 3 tablas enteras, o no se guarda nada
@@ -21,7 +25,7 @@ class PedidoDAO
             // 1. INSERTAR CABECERA EN 'pedidos'
             $sqlPedido = "INSERT INTO pedidos (usuario_id, subtotal, total, estado_pago) VALUES (?, ?, ?, 'pagado')";
             $stmtPedido = $con->prepare($sqlPedido);
-            $stmtPedido->bind_param("idd", $usuarioId, $totalPedido, $totalPedido);
+            $stmtPedido->bind_param("idd", $usuarioId, $subtotalPedido, $totalPedido);
             $stmtPedido->execute();
 
             // Obtenemos el ID recién generado de la tabla 'pedidos'
@@ -242,4 +246,52 @@ class PedidoDAO
         }
     }
 
+    /**
+     * Devuelve todos los pedidos de un usuario con sus líneas (pedido_detalle)
+     * y los ingredientes/extras de cada línea (pedido_detalle_ingrediente)
+     */
+    public static function getByUsuarioConDetalles($usuarioId)
+    {
+        $con = DataBase::connect();
+
+        $stmtPedidos = $con->prepare("SELECT * FROM pedidos WHERE usuario_id = ? ORDER BY fecha_pedido DESC, id DESC");
+        $stmtPedidos->bind_param("i", $usuarioId);
+        $stmtPedidos->execute();
+        $resPedidos = $stmtPedidos->get_result();
+
+        $stmtDetalles = $con->prepare("SELECT * FROM pedido_detalle WHERE pedido_id = ?");
+        $stmtIngredientes = $con->prepare("SELECT * FROM pedido_detalle_ingrediente WHERE pedido_detalle_id = ?");
+
+        $pedidos = [];
+        while ($pedido = $resPedidos->fetch_assoc()) {
+            $pedidoId = (int) $pedido['id'];
+
+            $stmtDetalles->bind_param("i", $pedidoId);
+            $stmtDetalles->execute();
+            $resDet = $stmtDetalles->get_result();
+
+            $detalles = [];
+            while ($det = $resDet->fetch_assoc()) {
+                $detalleId = (int) $det['id'];
+
+                $stmtIngredientes->bind_param("i", $detalleId);
+                $stmtIngredientes->execute();
+                $resIng = $stmtIngredientes->get_result();
+
+                $ingredientes = [];
+                while ($ing = $resIng->fetch_assoc()) {
+                    $ingredientes[] = $ing;
+                }
+
+                $det['ingredientes'] = $ingredientes;
+                $detalles[] = $det;
+            }
+
+            $pedido['detalles'] = $detalles;
+            $pedidos[] = $pedido;
+        }
+
+        $con->close();
+        return $pedidos;
+    }
 }
