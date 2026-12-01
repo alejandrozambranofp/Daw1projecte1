@@ -1,20 +1,59 @@
-// Diccionario para traducir el categoria_id numérico de la BBDD a su nombre legible en la tabla HTML
-const CATEGORIAS_MAP = {
-    1: "Carnes",
-    2: "Bebida",
-    3: "Arroces",
-    4: "Empanados",
-    5: "Especiales"
-};
+// Clase Producto: representa cada plato de la carta en el panel de administración
+class Producto {
+    constructor(data) {
+        this.id = Number(data.id);
+        this.categoria_id = Number(data.categoria_id);
+        this.nombre = data.nombre;
+        this.descripcion = data.descripcion || "";
+        this.precio = Number(data.precio);
+        this.imagen = data.imagen || "default.png";
+        this.activo = Number(data.activo ?? 1) === 1;
+    }
 
-// Cache en memoria para guardar los productos descargados por GET
+    // Traduce el número de categoría de la base de datos a su nombre legible en la tabla
+    getNombreCategoria() {
+        const categorias = {
+            1: "Carnes",
+            2: "Bebida",
+            3: "Arroces",
+            4: "Empanados",
+            5: "Especiales"
+        };
+        return categorias[this.categoria_id] || "Otros";
+    }
+
+    // Devuelve la fila HTML completa de este producto para pintarla en la tabla
+    renderFilaHTML() {
+        const badge = this.activo
+            ? `<span class="badge-active">Activo</span>`
+            : `<span class="badge-inactive">Inactivo</span>`;
+        const textoToggle = this.activo ? "⏸️ Desactivar" : "▶️ Activar";
+
+        return `
+            <tr>
+                <td>#${this.id}</td>
+                <td>${this.getNombreCategoria()}</td>
+                <td><strong>${this.nombre}</strong></td>
+                <td class="price-cell">${this.precio.toFixed(2)} €</td>
+                <td>${badge}</td>
+                <td class="acciones-cell">
+                    <button class="btn-sm btn-edit" onclick="prepararEdicionProducto(${this.id})">✏️ Editar</button>
+                    <button class="btn-sm btn-toggle" onclick="cambiarEstadoProducto(${this.id}, ${this.activo ? 0 : 1})">${textoToggle}</button>
+                    <button class="btn-sm btn-danger" onclick="eliminarProducto(${this.id})">🗑️</button>
+                </td>
+            </tr>
+        `;
+    }
+}
+
+// Guardamos aquí los productos descargados para cargar sus datos al pulsar "Editar"
 let listaProductosCache = [];
 
 document.addEventListener("DOMContentLoaded", () => {
     const formProducto = document.getElementById("form-producto");
     if (!formProducto) return;
 
-    // Submit Productos (POST para crear / PUT para editar)
+    // Submit Productos: envía los datos por fetch usando POST (crear) o PUT (editar)
     formProducto.addEventListener("submit", async (e) => {
         e.preventDefault();
 
@@ -57,38 +96,20 @@ document.addEventListener("DOMContentLoaded", () => {
     });
 });
 
+// Descarga la lista de productos por GET y crea una instancia 'new Producto' por cada fila
 async function cargarProductos() {
     const tbody = document.getElementById("tabla-productos");
     if (!tbody) return;
 
     try {
         const respuesta = await fetch("index.php?controller=admin&action=api&function=productos");
-        listaProductosCache = await respuesta.json();
+        const datos = await respuesta.json();
+
+        listaProductosCache = datos.map((item) => new Producto(item));
 
         tbody.innerHTML = "";
-
         listaProductosCache.forEach((prod) => {
-            const activo = Number(prod.activo) === 1;
-            const badge = activo
-                ? `<span class="badge-active">Activo</span>`
-                : `<span class="badge-inactive">Inactivo</span>`;
-            const textoToggle = activo ? "⏸️ Desactivar" : "▶️ Activar";
-            const catNombre = CATEGORIAS_MAP[prod.categoria_id] || prod.categoria_id;
-
-            tbody.innerHTML += `
-                <tr>
-                    <td>#${prod.id}</td>
-                    <td>${catNombre}</td>
-                    <td><strong>${prod.nombre}</strong></td>
-                    <td class="price-cell">${Number(prod.precio).toFixed(2)} €</td>
-                    <td>${badge}</td>
-                    <td class="acciones-cell">
-                        <button class="btn-sm btn-edit" onclick="prepararEdicionProducto(${prod.id})">✏️ Editar</button>
-                        <button class="btn-sm btn-toggle" onclick="cambiarEstadoProducto(${prod.id}, ${activo ? 0 : 1})">${textoToggle}</button>
-                        <button class="btn-sm btn-danger" onclick="eliminarProducto(${prod.id})">🗑️</button>
-                    </td>
-                </tr>
-            `;
+            tbody.innerHTML += prod.renderFilaHTML();
         });
     } catch (error) {
         console.error("Error cargando productos:", error);
@@ -96,17 +117,18 @@ async function cargarProductos() {
     }
 }
 
+// Rellena el formulario con los datos del producto seleccionado para editarlo
 function prepararEdicionProducto(id) {
-    const prod = listaProductosCache.find((item) => Number(item.id) === Number(id));
+    const prod = listaProductosCache.find((item) => item.id === Number(id));
     if (!prod) return;
 
     document.getElementById("prod-id").value = prod.id;
     document.getElementById("prod-categoria").value = prod.categoria_id;
     document.getElementById("prod-nombre").value = prod.nombre;
-    document.getElementById("prod-descripcion").value = prod.descripcion || "";
+    document.getElementById("prod-descripcion").value = prod.descripcion;
     document.getElementById("prod-precio").value = prod.precio;
-    document.getElementById("prod-imagen").value = prod.imagen || "default.png";
-    document.getElementById("prod-activo").value = prod.activo;
+    document.getElementById("prod-imagen").value = prod.imagen;
+    document.getElementById("prod-activo").value = prod.activo ? 1 : 0;
 
     document.getElementById("titulo-form-producto").textContent = `✏️ Editando Producto #${prod.id}`;
     document.getElementById("btn-submit-prod").textContent = "Actualizar Producto";
@@ -114,6 +136,7 @@ function prepararEdicionProducto(id) {
     document.getElementById("mensaje-api-prod").textContent = "";
 }
 
+// Limpia el formulario y lo devuelve al modo "Añadir Producto"
 function resetFormProducto() {
     document.getElementById("form-producto").reset();
     document.getElementById("prod-id").value = "";
@@ -123,6 +146,7 @@ function resetFormProducto() {
     document.getElementById("btn-cancel-prod").style.display = "none";
 }
 
+// Activa o desactiva un producto mediante petición PATCH
 async function cambiarEstadoProducto(id, nuevoEstado) {
     try {
         const respuesta = await fetch("index.php?controller=admin&action=api&function=cambiarEstadoProducto", {
@@ -132,12 +156,17 @@ async function cambiarEstadoProducto(id, nuevoEstado) {
         });
 
         const resultado = await respuesta.json();
-        if (resultado.success) cargarProductos();
+        if (resultado.success) {
+            cargarProductos();
+        } else {
+            alert(resultado.mensaje);
+        }
     } catch (error) {
         console.error("Error al cambiar estado del producto:", error);
     }
 }
 
+// Elimina el producto de la base de datos mediante petición DELETE
 async function eliminarProducto(id) {
     if (!confirm("¿Seguro que quieres eliminar definitivamente este producto de la base de datos?")) return;
 

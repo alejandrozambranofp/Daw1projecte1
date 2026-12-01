@@ -1,11 +1,47 @@
-// Cache en memoria para guardar los usuarios descargados por GET
+// Clase Usuario: convierte cada usuario que llega del JSON de PHP en un objeto ordenado
+class Usuario {
+    constructor(data) {
+        this.id = Number(data.id);
+        this.nombre = data.nombre;
+        this.email = data.email;
+        this.rol = data.rol;
+        // Pasamos el 1 o 0 de MySQL a booleano (true/false) para trabajar más cómodo en JS
+        this.activo = Number(data.activo ?? 1) === 1;
+    }
+
+    // Método propio de la clase que devuelve la fila <tr> HTML lista para pintar en la tabla
+    renderFilaHTML() {
+        const badge = this.activo
+            ? `<span class="badge-active">Activo</span>`
+            : `<span class="badge-inactive">Bloqueado</span>`;
+        const textoToggle = this.activo ? "⏸️ Bloquear" : "▶️ Activar";
+        const rolBadge = this.rol === "admin" ? "👑 Admin" : "🧝 Usuario";
+
+        return `
+            <tr>
+                <td>#${this.id}</td>
+                <td><strong>${this.nombre}</strong></td>
+                <td>${this.email}</td>
+                <td>${rolBadge}</td>
+                <td>${badge}</td>
+                <td class="acciones-cell">
+                    <button class="btn-sm btn-edit" onclick="prepararEdicionUsuario(${this.id})">✏️ Editar</button>
+                    <button class="btn-sm btn-toggle" onclick="cambiarEstadoUsuario(${this.id}, ${this.activo ? 0 : 1})">${textoToggle}</button>
+                    <button class="btn-sm btn-danger" onclick="eliminarUsuario(${this.id})">🗑️</button>
+                </td>
+            </tr>
+        `;
+    }
+}
+
+// Guardamos aquí los usuarios cargados para rellenar el formulario al pulsar "Editar" sin repetir consultas
 let listaUsuariosCache = [];
 
 document.addEventListener("DOMContentLoaded", () => {
     const formUsuario = document.getElementById("form-usuario");
     if (!formUsuario) return;
 
-    // Submit Usuarios (POST para crear / PUT para editar)
+    // Submit Usuarios: envía los datos con fetch usando POST (crear) o PUT (editar) sin recargar
     formUsuario.addEventListener("submit", async (e) => {
         e.preventDefault();
 
@@ -17,6 +53,7 @@ document.addEventListener("DOMContentLoaded", () => {
         const activo = document.getElementById("usuario-activo").value;
         const mensajeDiv = document.getElementById("mensaje-api-usuario");
 
+        // Si el input oculto 'usuario-id' tiene valor, estamos editando (PUT); si está vacío, creando (POST)
         const esEdicion = id !== "";
         const url = esEdicion
             ? "index.php?controller=admin&action=api&function=editarUsuario"
@@ -47,38 +84,21 @@ document.addEventListener("DOMContentLoaded", () => {
     });
 });
 
+// Pide todos los usuarios a la API (GET) y crea una instancia 'new Usuario' por cada fila
 async function cargarUsuarios() {
     const tbody = document.getElementById("tabla-usuarios");
     if (!tbody) return;
 
     try {
         const respuesta = await fetch("index.php?controller=admin&action=api&function=usuarios");
-        listaUsuariosCache = await respuesta.json();
+        const datos = await respuesta.json();
+
+        // Con .map() transformamos cada registro del JSON en un objeto real de la clase Usuario
+        listaUsuariosCache = datos.map((item) => new Usuario(item));
 
         tbody.innerHTML = "";
-
         listaUsuariosCache.forEach((usr) => {
-            const activo = Number(usr.activo ?? 1) === 1;
-            const badge = activo
-                ? `<span class="badge-active">Activo</span>`
-                : `<span class="badge-inactive">Bloqueado</span>`;
-            const textoToggle = activo ? "⏸️ Bloquear" : "▶️ Activar";
-            const rolBadge = usr.rol === "admin" ? "👑 Admin" : "🧝 Usuario";
-
-            tbody.innerHTML += `
-                <tr>
-                    <td>#${usr.id}</td>
-                    <td><strong>${usr.nombre}</strong></td>
-                    <td>${usr.email}</td>
-                    <td>${rolBadge}</td>
-                    <td>${badge}</td>
-                    <td class="acciones-cell">
-                        <button class="btn-sm btn-edit" onclick="prepararEdicionUsuario(${usr.id})">✏️ Editar</button>
-                        <button class="btn-sm btn-toggle" onclick="cambiarEstadoUsuario(${usr.id}, ${activo ? 0 : 1})">${textoToggle}</button>
-                        <button class="btn-sm btn-danger" onclick="eliminarUsuario(${usr.id})">🗑️</button>
-                    </td>
-                </tr>
-            `;
+            tbody.innerHTML += usr.renderFilaHTML();
         });
     } catch (error) {
         console.error("Error cargando usuarios:", error);
@@ -86,17 +106,18 @@ async function cargarUsuarios() {
     }
 }
 
+// Carga los datos del usuario elegido en el formulario para editarlo
 function prepararEdicionUsuario(id) {
-    const usr = listaUsuariosCache.find((item) => Number(item.id) === Number(id));
+    const usr = listaUsuariosCache.find((item) => item.id === Number(id));
     if (!usr) return;
 
     document.getElementById("usuario-id").value = usr.id;
     document.getElementById("usuario-nombre").value = usr.nombre;
     document.getElementById("usuario-email").value = usr.email;
     document.getElementById("usuario-rol").value = usr.rol;
-    document.getElementById("usuario-activo").value = usr.activo ?? 1;
+    document.getElementById("usuario-activo").value = usr.activo ? 1 : 0;
 
-    // Al editar, la contraseña deja de ser obligatoria (solo se cambia si escribes una nueva)
+    // Al editar, la contraseña deja de ser obligatoria por si solo queremos cambiar nombre o rol
     const inputPass = document.getElementById("usuario-contrasena");
     inputPass.value = "";
     inputPass.required = false;
@@ -107,6 +128,7 @@ function prepararEdicionUsuario(id) {
     document.getElementById("mensaje-api-usuario").textContent = "";
 }
 
+// Limpia el formulario y vuelve a exigir contraseña para crear usuarios nuevos
 function resetFormUsuario() {
     document.getElementById("form-usuario").reset();
     document.getElementById("usuario-id").value = "";
@@ -117,6 +139,7 @@ function resetFormUsuario() {
     document.getElementById("btn-cancel-usuario").style.display = "none";
 }
 
+// Bloquea o activa el acceso de un usuario mediante PATCH (modificación parcial de un campo)
 async function cambiarEstadoUsuario(id, nuevoEstado) {
     try {
         const respuesta = await fetch("index.php?controller=admin&action=api&function=cambiarEstadoUsuario", {
@@ -136,6 +159,7 @@ async function cambiarEstadoUsuario(id, nuevoEstado) {
     }
 }
 
+// Elimina definitivamente el usuario en MySQL mediante DELETE
 async function eliminarUsuario(id) {
     if (!confirm("¿Seguro que quieres eliminar definitivamente este usuario de la base de datos?")) return;
 

@@ -1,11 +1,44 @@
-// Cache en memoria para guardar los ingredientes descargados por GET
+// Clase Ingrediente: sirve para convertir los datos sueltos que vienen en JSON de PHP en objetos ordenados
+class Ingrediente {
+    constructor(data) {
+        this.id = Number(data.id);
+        this.nombre = data.nombre;
+        this.precio_extra = Number(data.precio_extra);
+        // Pasamos el 1 o 0 de MySQL a booleano (true/false) para trabajar más cómodo en JS
+        this.activo = Number(data.activo ?? 1) === 1;
+    }
+
+    // Método propio de la clase que devuelve el HTML de su fila <tr> listo para meter en la tabla
+    renderFilaHTML() {
+        const badge = this.activo
+            ? `<span class="badge-active">Activo</span>`
+            : `<span class="badge-inactive">Inactivo</span>`;
+        const textoToggle = this.activo ? "⏸️ Desactivar" : "▶️ Activar";
+
+        return `
+            <tr>
+                <td>#${this.id}</td>
+                <td><strong>${this.nombre}</strong></td>
+                <td class="price-cell">+${this.precio_extra.toFixed(2)} €</td>
+                <td>${badge}</td>
+                <td class="acciones-cell">
+                    <button class="btn-sm btn-edit" onclick="prepararEdicionIngrediente(${this.id})">✏️ Editar</button>
+                    <button class="btn-sm btn-toggle" onclick="cambiarEstadoIngrediente(${this.id}, ${this.activo ? 0 : 1})">${textoToggle}</button>
+                    <button class="btn-sm btn-danger" onclick="eliminarIngrediente(${this.id})">🗑️</button>
+                </td>
+            </tr>
+        `;
+    }
+}
+
+// Guardamos aquí los ingredientes cargados para buscarlos rápido al pulsar "Editar" sin repetir consultas
 let listaIngredientesCache = [];
 
 document.addEventListener("DOMContentLoaded", () => {
     const formIngrediente = document.getElementById("form-ingrediente");
     if (!formIngrediente) return;
 
-    // Submit Ingredientes (POST para crear / PUT para editar)
+    // Submit Ingredientes (POST para crear / PUT para editar) sin recargar la página
     formIngrediente.addEventListener("submit", async (e) => {
         e.preventDefault();
 
@@ -14,6 +47,7 @@ document.addEventListener("DOMContentLoaded", () => {
         const precio_extra = document.getElementById("ing-precio").value;
         const mensajeDiv = document.getElementById("mensaje-api-ing");
 
+        // Si el input oculto 'ing-id' tiene valor, estamos editando (PUT); si está vacío, creando (POST)
         const esEdicion = id !== "";
         const url = esEdicion
             ? "index.php?controller=admin&action=api&function=editarIngrediente"
@@ -44,36 +78,21 @@ document.addEventListener("DOMContentLoaded", () => {
     });
 });
 
+// Pide todos los ingredientes a la API (GET) y crea una instancia 'new Ingrediente' por cada fila
 async function cargarIngredientes() {
     const tbody = document.getElementById("tabla-ingredientes");
     if (!tbody) return;
 
     try {
         const respuesta = await fetch("index.php?controller=admin&action=api&function=ingredientes");
-        listaIngredientesCache = await respuesta.json();
+        const datos = await respuesta.json();
+
+        // Con .map() transformamos cada registro del JSON en un objeto real de la clase Ingrediente
+        listaIngredientesCache = datos.map((item) => new Ingrediente(item));
 
         tbody.innerHTML = "";
-
         listaIngredientesCache.forEach((ing) => {
-            const activo = Number(ing.activo) === 1;
-            const badge = activo
-                ? `<span class="badge-active">Activo</span>`
-                : `<span class="badge-inactive">Inactivo</span>`;
-            const textoToggle = activo ? "⏸️ Desactivar" : "▶️ Activar";
-
-            tbody.innerHTML += `
-                <tr>
-                    <td>#${ing.id}</td>
-                    <td><strong>${ing.nombre}</strong></td>
-                    <td class="price-cell">+${Number(ing.precio_extra).toFixed(2)} €</td>
-                    <td>${badge}</td>
-                    <td class="acciones-cell">
-                        <button class="btn-sm btn-edit" onclick="prepararEdicionIngrediente(${ing.id})">✏️ Editar</button>
-                        <button class="btn-sm btn-toggle" onclick="cambiarEstadoIngrediente(${ing.id}, ${activo ? 0 : 1})">${textoToggle}</button>
-                        <button class="btn-sm btn-danger" onclick="eliminarIngrediente(${ing.id})">🗑️</button>
-                    </td>
-                </tr>
-            `;
+            tbody.innerHTML += ing.renderFilaHTML();
         });
     } catch (error) {
         console.error("Error cargando ingredientes:", error);
@@ -81,8 +100,9 @@ async function cargarIngredientes() {
     }
 }
 
+// Rellena el formulario con los datos del ingrediente elegido para editarlo
 function prepararEdicionIngrediente(id) {
-    const ing = listaIngredientesCache.find((item) => Number(item.id) === Number(id));
+    const ing = listaIngredientesCache.find((item) => item.id === Number(id));
     if (!ing) return;
 
     document.getElementById("ing-id").value = ing.id;
@@ -95,6 +115,7 @@ function prepararEdicionIngrediente(id) {
     document.getElementById("mensaje-api-ing").textContent = "";
 }
 
+// Devuelve el formulario a su estado inicial (modo crear)
 function resetFormIngrediente() {
     document.getElementById("form-ingrediente").reset();
     document.getElementById("ing-id").value = "";
@@ -103,6 +124,7 @@ function resetFormIngrediente() {
     document.getElementById("btn-cancel-ing").style.display = "none";
 }
 
+// Activa o desactiva un ingrediente usando PATCH (modificación parcial de un solo campo)
 async function cambiarEstadoIngrediente(id, nuevoEstado) {
     try {
         const respuesta = await fetch("index.php?controller=admin&action=api&function=cambiarEstadoIngrediente", {
@@ -118,6 +140,7 @@ async function cambiarEstadoIngrediente(id, nuevoEstado) {
     }
 }
 
+// Borra definitivamente el ingrediente en MySQL usando DELETE
 async function eliminarIngrediente(id) {
     if (!confirm("¿Seguro que quieres eliminar definitivamente este ingrediente de la base de datos?")) return;
 
