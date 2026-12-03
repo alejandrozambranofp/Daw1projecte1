@@ -137,6 +137,9 @@ function filtrarPedidos() {
     const tbody = document.getElementById("tabla-pedidos");
     if (!tbody) return;
 
+    if (inputBusqueda) sessionStorage.setItem("admin_pedidos_busqueda", inputBusqueda.value);
+    if (selectEstado) sessionStorage.setItem("admin_pedidos_estado", selectEstado.value);
+
     const filas = tbody.querySelectorAll("tr.fila-pedido");
     const textoBuscado = inputBusqueda ? normalizarTexto(inputBusqueda.value).replace(/^#/, "") : "";
     const estadoBuscado = selectEstado ? normalizarTexto(selectEstado.value) : "";
@@ -188,12 +191,22 @@ document.addEventListener("DOMContentLoaded", () => {
     const selectEstado = document.getElementById("filtro-estado-pedidos");
     const btnLimpiar = document.getElementById("btn-limpiar-pedidos");
 
+    if (inputBusqueda && sessionStorage.getItem("admin_pedidos_busqueda")) {
+    inputBusqueda.value = sessionStorage.getItem("admin_pedidos_busqueda");
+    }
+    if (selectEstado && sessionStorage.getItem("admin_pedidos_estado")) {
+        selectEstado.value = sessionStorage.getItem("admin_pedidos_estado");
+    }
+
+
     if (inputBusqueda) inputBusqueda.addEventListener("input", filtrarPedidos);
     if (selectEstado) selectEstado.addEventListener("change", filtrarPedidos);
     if (btnLimpiar) {
         btnLimpiar.addEventListener("click", () => {
             if (inputBusqueda) inputBusqueda.value = "";
             if (selectEstado) selectEstado.value = "";
+            sessionStorage.removeItem("admin_pedidos_busqueda");
+            sessionStorage.removeItem("admin_pedidos_estado");
             filtrarPedidos();
         });
     }

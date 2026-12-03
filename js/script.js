@@ -3,6 +3,13 @@ document.addEventListener("DOMContentLoaded", () => {
     const panelAdmin = document.getElementById("tabla-ingredientes");
     if (!panelAdmin) return;
 
+    const pestanaGuardada = sessionStorage.getItem("admin_pestana_activa");
+    if (pestanaGuardada && document.getElementById(pestanaGuardada)) {
+        const boton = document.querySelector(`.tab-btn[onclick*="${pestanaGuardada}"]`);
+        cambiarPestanaAdmin(pestanaGuardada, boton);
+    }
+
+
     // 1. Al entrar al panel, cargamos todas las tablas vía API (GET)
     cargarIngredientes();
     cargarProductos();
