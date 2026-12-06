@@ -1,0 +1,7 @@
+Options -Indexes
+
+ErrorDocument 400 /views/error.php?code=400
+ErrorDocument 401 /views/error.php?code=401
+ErrorDocument 403 /views/error.php?code=403
+ErrorDocument 404 /views/error.php?code=404
+ErrorDocument 500 /views/error.php?code=500

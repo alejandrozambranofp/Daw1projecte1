@@ -6,7 +6,18 @@ if (session_status() === PHP_SESSION_NONE) {
 include_once "config/parameters.php";
 include_once "config/dataBase.php";
 
-if(isset($_GET["action"]) && $_GET["action"] == "api"){
+function mostrarError(int $codigo): void {
+    http_response_code($codigo);
+    if (isset($_GET["action"]) && $_GET["action"] === "api") {
+        echo json_encode(["error" => "Recurso no encontrado", "code" => $codigo]);
+        exit;
+    }
+    $codigoError = $codigo;
+    require_once 'views/error.php';
+    exit;
+}
+
+if (isset($_GET["action"]) && $_GET["action"] == "api") {
     header("Access-Control-Allow-Origin: *");
     header("Content-Type: application/json; charset=utf-8");
 }
@@ -30,12 +41,12 @@ if (class_exists($nombre_controlador)) {
     if (isset($_GET['action']) && method_exists($controlador, $_GET['action'])) {
         $action = $_GET['action'];
         $controlador->$action();
-    } elseif (!isset($_GET['action'])) {
+    } elseif (!isset($_GET['action']) && method_exists($controlador, 'index')) {
         $action = "index";
         $controlador->$action();
     } else {
-        echo "La página buscada no existe";
+        mostrarError(404);
     }
 } else {
-    echo "La página buscada no existe";
+    mostrarError(404);
 }
