@@ -3,6 +3,13 @@
     <!-- Cabecera de perfil y edición de datos -->
     <div style="background: #fff; border: 1px solid #e6d8b5; border-left: 6px solid #eab339; border-radius: 8px; padding: 24px; margin-bottom: 30px; box-shadow: 0 2px 8px rgba(0,0,0,0.05);">
         <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 15px; margin-bottom: 18px;">
+            
+            <div class="barra-volver" style="max-width: 1200px; margin: 12px auto 0; padding: 0 20px;">
+                <button type="button" id="btn-volver-carta" style="background: #fff; border: 1px solid #ccc; padding: 6px 14px; border-radius: 4px; cursor: pointer; font-size: 13px; color: #333;">
+                    ← Volver a la carta
+                </button>
+            </div>
+
             <div>
                 <h1 style="margin: 0 0 6px 0; color: #3a2b0c; font-size: 1.6rem;">
                     🛡️ Bitácora del Aventurero: <?= htmlspecialchars($usuario['nombre']) ?>
@@ -127,3 +134,4 @@
         </div>
     <?php endif; ?>
 </section>
+<script src="js/carta.js"></script>

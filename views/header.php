@@ -6,13 +6,10 @@ if (session_status() === PHP_SESSION_NONE) {
 $usuarioLogueado = $_SESSION['usuario'] ?? null;
 $esAdmin = ($usuarioLogueado && ($usuarioLogueado['rol'] ?? '') === 'admin');
 
-// Ruta dinámica del icono de usuario según estado de sesión y rol
+// Ruta dinámica del icono de usuario según estado de sesión
 if (!$usuarioLogueado) {
     $hrefUsuario = "index.php?controller=usuario&action=login";
     $tituloUsuario = "Iniciar sesión / Registrarse";
-} elseif ($esAdmin) {
-    $hrefUsuario = "index.php?controller=admin&action=index";
-    $tituloUsuario = "Panel de Administración (" . htmlspecialchars($usuarioLogueado['nombre']) . ")";
 } else {
     $hrefUsuario = "index.php?controller=usuario&action=perfil";
     $tituloUsuario = "Mi Cuenta (" . htmlspecialchars($usuarioLogueado['nombre']) . ")";
@@ -99,7 +96,7 @@ if (!$usuarioLogueado) {
             stroke-width: 2;
         }
 
-        /* Iconos de Usuario y Cofre/Carrito */
+        /* Iconos de Usuario, Admin y Cofre/Carrito */
         .header-user-actions {
             display: flex;
             align-items: center;
@@ -121,7 +118,9 @@ if (!$usuarioLogueado) {
             height: 28px;
             stroke: #4a3810;
             fill: none;
-            stroke-width: 1.5;
+            stroke-width: 1.7;
+            stroke-linecap: round;
+            stroke-linejoin: round;
         }
 
         /* Menú de Navegación de Categorías */
@@ -196,15 +195,21 @@ if (!$usuarioLogueado) {
                 </button>
             </form>
 
-            <!-- Acciones de Usuario / Carrito -->
+            <!-- Acciones de Admin / Usuario / Cofre Carrito -->
             <div class="header-user-actions">
                 <?php if ($esAdmin): ?>
-                    <a href="index.php?controller=usuario&action=perfil" class="header-action-btn" title="Mi Perfil de Cliente" style="font-size:12px; font-weight:700; color:#4a3810;">
-                        👤 Perfil
+                    <!-- Icono Candado para Panel de Administración -->
+                    <a href="index.php?controller=admin&action=index" class="header-action-btn" title="Panel de Administración">
+                        <svg viewBox="0 0 24 24">
+                            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                            <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                            <circle cx="12" cy="16" r="1"></circle>
+                        </svg>
+                        <span style="font-size:12px; font-weight:700; color:#4a3810; margin-left:4px;">Admin</span>
                     </a>
                 <?php endif; ?>
 
-                <!-- Icono Usuario (Login / Perfil / Admin) -->
+                <!-- Icono Usuario (Login / Perfil) -->
                 <a href="<?= $hrefUsuario ?>" class="header-action-btn" title="<?= $tituloUsuario ?>">
                     <svg viewBox="0 0 24 24">
                         <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
@@ -217,12 +222,19 @@ if (!$usuarioLogueado) {
                     <?php endif; ?>
                 </a>
 
-                <!-- Icono Cofre / Carrito -->
-                <a href="index.php?controller=carrito&action=index" class="header-action-btn" title="Carrito">
+                <!-- Icono Cofre del Tesoro / Carrito -->
+                <a href="index.php?controller=carrito&action=index" class="header-action-btn" title="Tu Alforja / Carrito">
                     <svg viewBox="0 0 24 24">
-                        <rect x="3" y="11" width="18" height="10" rx="2"></rect>
-                        <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
-                        <line x1="12" y1="14" x2="12" y2="17"></line>
+                        <!-- Tapa arqueada del cofre -->
+                        <path d="M3 10V8a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4v2"></path>
+                        <!-- Caja inferior del cofre -->
+                        <rect x="3" y="10" width="18" height="10" rx="1.5"></rect>
+                        <!-- Refuerzos metálicos laterales -->
+                        <line x1="7" y1="4" x2="7" y2="20"></line>
+                        <line x1="17" y1="4" x2="17" y2="20"></line>
+                        <!-- Placa de cerradura central -->
+                        <rect x="10.2" y="8.5" width="3.6" height="4.5" rx="0.8" fill="#eab339"></rect>
+                        <circle cx="12" cy="10.7" r="0.7" fill="#4a3810"></circle>
                     </svg>
                 </a>
 
@@ -234,14 +246,13 @@ if (!$usuarioLogueado) {
             </div>
         </div>
 
-        <!-- Menú de Categorías conectado -->
+        <!-- Menú de Categorías conectado (sin Ofertas) -->
         <nav class="header-nav">
             <a href="index.php?controller=producto&action=index">Inicio</a>
-            <a href="index.php?controller=producto&action=verCarta">Carta Completa</a>
+            <a href="index.php?controller=producto&action=verCarta">Carta</a>
             <a href="index.php?controller=producto&action=verCarta&categoria=1">Carnes</a>
             <a href="index.php?controller=producto&action=verCarta&categoria=3">Arroces</a>
             <a href="index.php?controller=producto&action=verCarta&categoria=5">Especiales</a>
-            <a href="index.php?controller=producto&action=verCarta&ofertas=1">Ofertas</a>
         </nav>
     </header>
 

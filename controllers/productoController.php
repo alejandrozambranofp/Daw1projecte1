@@ -23,7 +23,8 @@ class productoController
     public function index()
     {
         $productos = ProductoDAO::getAll();
-        $view = "views/productos/carta.php";
+        $destacados = array_slice($productos, 0, 3);
+        $view = "views/productos/home.php";
         include_once 'views/main.php';
     }
 

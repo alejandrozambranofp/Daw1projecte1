@@ -9,7 +9,6 @@ document.addEventListener("DOMContentLoaded", () => {
         cambiarPestanaAdmin(pestanaGuardada, boton);
     }
 
-
     // 1. Al entrar al panel, cargamos todas las tablas vía API (GET)
     cargarIngredientes();
     cargarProductos();
@@ -25,7 +24,10 @@ function cambiarPestanaAdmin(idPestana, botonPulsado) {
     document.querySelectorAll(".tab-btn").forEach(btn => btn.classList.remove("active"));
 
     document.getElementById(idPestana).classList.add("active");
-    botonPulsado.classList.add("active");
+    if (botonPulsado) botonPulsado.classList.add("active");
+
+    // Guardamos la pestaña activa en sessionStorage para que al recargar la página se mantenga
+    sessionStorage.setItem("admin_pestana_activa", idPestana);
 
     // Si entramos en la pestaña de pedidos, refrescamos la lista por si entró alguno nuevo
     if (idPestana === "tab-pedidos") {

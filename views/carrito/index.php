@@ -5,12 +5,37 @@
         padding: 0 1rem;
     }
 
+    .carrito-cabecera-flex {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 1rem;
+        border-bottom: 2px solid #d8af1d;
+        padding-bottom: 0.5rem;
+        margin-bottom: 1rem;
+    }
+
     .carrito-titulo {
         font-size: 1.8rem;
         color: #111827;
-        margin-bottom: 1rem;
-        border-bottom: 2px solid #d8af1d;
-        padding-bottom: 0.5rem;
+        margin: 0;
+    }
+
+    .select-moneda {
+        background: #ffffff;
+        border: 2px solid #d8af1d;
+        border-radius: 8px;
+        padding: 0.45rem 0.85rem;
+        font-size: 0.9rem;
+        font-weight: 700;
+        color: #111827;
+        cursor: pointer;
+        outline: none;
+    }
+
+    .select-moneda:focus {
+        background: #fef9e7;
     }
 
     .banner-promos-info {
@@ -186,8 +211,24 @@
     }
 </style>
 
+<div class="barra-volver" style="max-width: 1200px; margin: 12px auto 0; padding: 0 20px;">
+    <button type="button" id="btn-volver-carta" style="background: #fff; border: 1px solid #ccc; padding: 6px 14px; border-radius: 4px; cursor: pointer; font-size: 13px; color: #333;">
+        ← Volver a la carta
+    </button>
+</div>
+
 <div class="carrito-contenedor">
-    <h1 class="carrito-titulo">Tu Alforja de Pedido</h1>
+    <div class="carrito-cabecera-flex">
+        <h1 class="carrito-titulo">Tu Alforja de Pedido</h1>
+        <div>
+            <label for="select-moneda" style="font-size: 0.85rem; font-weight: 600; color: #4b5563; margin-right: 6px;">Moneda:</label>
+            <select id="select-moneda" class="select-moneda">
+                <option value="EUR">🇪🇺 Euros (€)</option>
+                <option value="USD">🇺🇸 Dólares ($)</option>
+                <option value="GBP">🇬🇧 Libras (£)</option>
+            </select>
+        </div>
+    </div>
 
     <div class="banner-promos-info">
         🔥 <strong>Promociones activas en la Posada:</strong>
@@ -245,7 +286,9 @@
                         </td>
 
                         <td>
-                            <strong><?= number_format($subtotalLinea, 2, ',', '.') ?> €</strong>
+                            <strong class="precio-convertible" data-eur="<?= $subtotalLinea ?>">
+                                <?= number_format($subtotalLinea, 2, ',', '.') ?> €
+                            </strong>
                         </td>
 
                         <td>
@@ -276,7 +319,9 @@
                 <div class="desglose-precios">
                     <div class="desglose-fila">
                         <span>Subtotal platos:</span>
-                        <span><?= number_format($resumen['subtotal'], 2, ',', '.') ?> €</span>
+                        <span class="precio-convertible" data-eur="<?= $resumen['subtotal'] ?>">
+                            <?= number_format($resumen['subtotal'], 2, ',', '.') ?> €
+                        </span>
                     </div>
 
                     <?php if (!empty($resumen['promos'])): ?>
@@ -289,18 +334,28 @@
 
                     <div class="desglose-fila">
                         <span>Gastos de envío:</span>
-                        <span><?= $resumen['envio'] > 0 ? number_format($resumen['envio'], 2, ',', '.') . ' €' : '<strong style="color:#15803d;">GRATIS</strong>' ?></span>
+                        <span>
+                            <?php if ($resumen['envio'] > 0): ?>
+                                <span class="precio-convertible" data-eur="<?= $resumen['envio'] ?>">
+                                    <?= number_format($resumen['envio'], 2, ',', '.') ?> €
+                                </span>
+                            <?php else: ?>
+                                <strong style="color:#15803d;">GRATIS</strong>
+                            <?php endif; ?>
+                        </span>
                     </div>
 
                     <div class="carrito-total-texto">
                         <span>Total a pagar:</span>
-                        <span><?= number_format($resumen['total'], 2, ',', '.') ?> €</span>
+                        <span class="precio-convertible" data-eur="<?= $resumen['total'] ?>">
+                            <?= number_format($resumen['total'], 2, ',', '.') ?> €
+                        </span>
                     </div>
                 </div>
             </div>
 
             <div class="carrito-botones">
-                <a href="?controller=producto" class="btn-secundario">Seguir pidiendo</a>
+                <a href="?controller=producto&action=verCarta" class="btn-secundario">Seguir pidiendo</a>
                 <a href="?controller=carrito&action=deleteAll" class="btn-vaciar">Vaciar alforja</a>
                 <a href="?controller=carrito&action=confirmar" class="btn-confirmar">Confirmar pedido</a>
             </div>
@@ -315,3 +370,6 @@
         </div>
     <?php endif; ?>
 </div>
+
+<script src="js/carta.js"></script>
+<script src="js/moneda.js"></script>

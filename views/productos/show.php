@@ -204,7 +204,11 @@
 <div class="detalle-contenedor">
     <?php if (!empty($producto) && is_object($producto)): ?>
         
-        <a href="?controller=producto" class="detalle-volver">← Volver a la carta</a>
+        <div class="barra-volver" style="max-width: 1200px; margin: 12px auto 0; padding: 0 20px;">
+            <button type="button" id="btn-volver-carta" style="background: #fff; border: 1px solid #ccc; padding: 6px 14px; border-radius: 4px; cursor: pointer; font-size: 13px; color: #333;">
+                ← Volver a la carta
+            </button>
+        </div>
 
         <div class="detalle-tarjeta">
             <div class="detalle-imagen">
@@ -274,7 +278,7 @@
                         </div>
 
                         <div class="detalle-acciones">
-                            <a href="?controller=producto" class="btn-volver-accion">Seguir viendo</a>
+                            <a href="?controller=producto&action=verCarta" class="btn-volver-accion">Seguir viendo</a>
                             <button type="submit" class="btn-carrito-accion">Añadir al carrito</button>
                         </div>
                     </form>
@@ -293,3 +297,4 @@
 </div>
 
 <script src="js/producto-detalle.js"></script>
+<script src="js/carta.js"></script>

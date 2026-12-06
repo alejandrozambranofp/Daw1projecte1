@@ -65,26 +65,6 @@
         background-color: #fff;
         box-sizing: border-box;
     }
-    .btn-ofertas-banner {
-        background-color: #eab339;
-        color: #fff;
-        padding: 10px;
-        border-radius: 4px;
-        font-size: 11px;
-        font-weight: bold;
-        margin-bottom: 12px;
-        display: flex;
-        align-items: center;
-        gap: 8px;
-    }
-    .opcion-checkbox {
-        font-size: 12px;
-        color: #666;
-        display: flex;
-        align-items: center;
-        gap: 6px;
-        margin-bottom: 15px;
-    }
     .btn-aplicar-filtro {
         width: 100%;
         background-color: #eab339;
@@ -212,16 +192,18 @@
 
     .tarjeta-acciones {
         display: flex;
-        justify-content: flex-end;
+        justify-content: space-between;
         align-items: center;
+        gap: 8px;
         margin-top: auto;
-        padding-top: 0.5rem;
+        padding-top: 0.65rem;
     }
 
     .btn-ver {
+        flex: 1;
         display: inline-block;
-        padding: 0.5rem 1rem;
-        font-size: 0.9rem;
+        padding: 0.5rem 0.75rem;
+        font-size: 0.85rem;
         font-weight: 600;
         color: #ffffff;
         background-color: #000000;
@@ -233,7 +215,32 @@
     }
 
     .btn-ver:hover {
-        background-color: #d8af1d;
+        background-color: #333333;
+        transform: translateY(-1px);
+    }
+
+    .form-anadir-rapido {
+        flex: 1;
+        margin: 0;
+    }
+
+    .btn-anadir-rapido {
+        width: 100%;
+        padding: 0.5rem 0.75rem;
+        font-size: 0.85rem;
+        font-weight: 700;
+        color: #111827;
+        background-color: #eab339;
+        border: none;
+        border-radius: 6px;
+        cursor: pointer;
+        text-align: center;
+        transition: background-color 0.2s ease, transform 0.1s ease;
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+    }
+
+    .btn-anadir-rapido:hover {
+        background-color: #d8a228;
         transform: translateY(-1px);
     }
 </style>
@@ -260,7 +267,7 @@
             </div>
             <h3>Filtrar y ordenar</h3>
 
-            <form method="GET" action="index.php">
+            <form id="form-filtros-carta" method="GET" action="index.php">
                 <input type="hidden" name="controller" value="producto">
                 <input type="hidden" name="action" value="verCarta">
 
@@ -309,7 +316,7 @@
                 <button class="btn-aplicar-filtro" type="submit">APLICAR Y VER</button>
 
                 <?php if (!empty($_GET['busqueda']) || !empty($_GET['categoria']) || !empty($_GET['precio_max']) || !empty($_GET['orden'])): ?>
-                    <a href="index.php?controller=producto&action=verCarta" style="display: block; text-align: center; margin-top: 10px; font-size: 12px; color: #666; text-decoration: underline;">
+                    <a href="index.php?controller=producto&action=verCarta" class="btn-limpiar-carta" style="display: block; text-align: center; margin-top: 10px; font-size: 12px; color: #666; text-decoration: underline;">
                         Limpiar filtros
                     </a>
                 <?php endif; ?>
@@ -322,7 +329,7 @@
             <?php if (empty($productos)): ?>
                 <div style="grid-column: 1 / -1; background: #fff; padding: 30px; border-radius: 6px; text-align: center; color: #666;">
                     <p style="margin-bottom: 12px;">No hay recetas que coincidan con esos filtros.</p>
-                    <a href="index.php?controller=producto&action=verCarta" class="btn-ver">Ver toda la carta</a>
+                    <a href="index.php?controller=producto&action=verCarta" class="btn-ver btn-limpiar-carta">Ver toda la carta</a>
                 </div>
             <?php else: ?>
 
@@ -364,8 +371,13 @@
                                 </div>
                                 <div class="tarjeta-acciones">
                                     <a href="?controller=producto&action=show&id=<?= (int) $producto->getId() ?>" class="btn-ver">
-                                        Ver
+                                        Personalizar
                                     </a>
+                                    <form method="POST" action="index.php?controller=carrito&action=add" class="form-anadir-rapido">
+                                        <input type="hidden" name="id_producto" value="<?= (int) $producto->getId() ?>">
+                                        <input type="hidden" name="cantidad" value="1">
+                                        <button type="submit" class="btn-anadir-rapido">Añadir</button>
+                                    </form>
                                 </div>
                             </div>
                         </div>
@@ -378,3 +390,5 @@
         </main>
     </div>
 </div>
+
+<script src="js/carta.js"></script>
